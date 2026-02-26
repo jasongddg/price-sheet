@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Price Sheets</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; overflow-x:hidden; max-width:100%; }
+input, select, textarea { max-width:100%; }
+</style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Price Sheets">
+</head>
+<body style="margin:0;padding:0;font-family:-apple-system,Arial,sans-serif;background:#111;color:#eee;overflow-x:hidden;">
+
+<!-- NAV -->
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#222;border-bottom:2px solid #444;position:sticky;top:0;z-index:99;">
+<tr>
+<td width="33%" align="center" onclick="showPage('products')" id="nav-products" style="padding:16px 4px;font-size:13px;font-weight:bold;color:#f0b429;cursor:pointer;">📦 Products</td>
+<td width="33%" align="center" onclick="showPage('build')" id="nav-build" style="padding:16px 4px;font-size:13px;font-weight:bold;color:#888;cursor:pointer;">🏗 Build</td>
+<td width="33%" align="center" onclick="showPage('saved')" id="nav-saved" style="padding:16px 4px;font-size:13px;font-weight:bold;color:#888;cursor:pointer;">📋 Saved</td>
+</tr>
+</table>
+
+<!-- CLOUD STATUS BAR -->
+<div id="cloud-bar" onclick="showCloudSetup()" style="background:#1a1a2e;border-bottom:2px solid #333;color:#888;font-size:13px;text-align:center;padding:10px;cursor:pointer;">
+⚙️ Tap to set up cloud saving
+</div>
+
+<!-- GOOGLE SETUP OVERLAY -->
+<div id="cloud-setup" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.92);z-index:600;overflow-y:auto;">
+<div style="margin:40px auto;background:#222;border:1px solid #555;border-radius:14px;padding:24px 20px;width:88%;max-width:360px;">
+<p style="font-size:18px;font-weight:bold;margin:0 0 6px;color:#f0b429;">☁️ Connect Google Drive</p>
+<p style="font-size:13px;color:#aaa;margin:0 0 16px;line-height:1.6;">Paste your Google Apps Script URL below. See the instructions file for how to get it — takes about 2 minutes.</p>
+<p style="font-size:12px;font-weight:bold;color:#888;text-transform:uppercase;margin:0 0 6px;">Your Script URL</p>
+<input type="text" id="script-url-input" placeholder="https://script.google.com/macros/s/..." style="display:block;width:100%;background:#333;border:1px solid #555;border-radius:8px;padding:14px;color:#eee;font-size:13px;margin-bottom:16px;font-family:monospace;">
+<div onclick="saveScriptUrl()" style="display:block;background:#f0b429;color:#000;font-weight:bold;font-size:15px;text-align:center;padding:14px;border-radius:10px;cursor:pointer;margin-bottom:10px;">Connect &amp; Sync</div>
+<div onclick="hideCloudSetup()" style="display:block;background:#333;color:#888;font-weight:bold;font-size:14px;text-align:center;padding:12px;border-radius:10px;cursor:pointer;">Cancel</div>
+</div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" style="display:none;position:fixed;bottom:40px;left:10%;right:10%;background:#4caf7d;color:#fff;text-align:center;padding:14px;border-radius:30px;font-weight:bold;font-size:15px;z-index:999;"></div>
+
+<!-- ===================== PRODUCTS PAGE ===================== -->
+<div id="page-products" style="padding:16px;">
+
+<p style="font-size:20px;font-weight:bold;margin:0 0 16px;">Your Products</p>
+
+<!-- Mode buttons -->
+<table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:12px;">
+<tr>
+<td width="48%"><div id="btn-single" onclick="switchTab('single')" style="display:block;background:#f0b429;color:#000;font-weight:bold;font-size:15px;text-align:center;padding:16px;border-radius:10px;cursor:pointer;">Single Add</div></td>
+<td width="4%"></td>
+<td width="48%"><div id="btn-bulk" onclick="switchTab('bulk')" style="display:block;background:#333;color:#eee;font-weight:bold;font-size:15px;text-align:center;padding:16px;border-radius:10px;cursor:pointer;">⚡ Bulk Import</div></td>
+</tr>
+</table>
+
+<!-- Single panel -->
+<div id="panel-single">
+<div style="background:#222;border:1px solid #444;border-radius:10px;padding:14px;margin-bottom:10px;">
+
+<p style="font-size:12px;font-weight:bold;color:#888;text-transform:uppercase;margin:0 0 6px;">Product Name</p>
+<input type="text" id="prod-name" placeholder="e.g. Whole Milk" style="display:block;width:100%;background:#333;border:1px solid #555;border-radius:8px;padding:14px;color:#eee;font-size:16px;margin-bottom:14px;">
+
+<p style="font-size:12px;font-weight:bold;color:#888;text-transform:uppercase;margin:0 0 6px;">Category</p>
+<select id="prod-cat-sel" onchange="prodCatChange()" style="display:block;width:100%;background:#333;border:1px solid #555;border-radius:8px;padding:14px;color:#eee;font-size:16px;margin-bottom:8px;">
+<option value="">— No Category —</option>
+</select>
+
+<div id="prod-new-area" style="display:none;margin-bottom:8px;">
+<p style="font-size:12px;color:#888;margin:0 0 4px;">New category name:</p>
+<input type="text" id="prod-cat-new" placeholder="e.g. Dairy" style="display:block;width:100%;background:#333;border:1px solid #555;border-radius:8px;padding:14px;color:#eee;font-size:16px;margin-bottom:6px;">
+<div onclick="cancelProdCat()" style="display:inline-block;background:#444;color:#aaa;padding:10px 18px;border-radius:8px;font-size:14px;cursor:pointer;">✕ Cancel</div>
+</div>
+
+<div onclick="addProduct()" style="display:block;background:#f0b429;color:#000;font-weight:bold;font-size:16px;text-align:center;padding:16px;border-radius:10px;cursor:pointer;margin-top:4px;">+ Add Product</div>
+
+</div>
+</div>
+
+<!-- Bulk panel -->
+<div id="panel-bulk" style="display:none;">
+<div style="background:#222;border:1px solid #444;border-radius:10px;padding:14px;margin-bottom:10px;">
+
+<p style="font-size:12px;font-weight:bold;color:#888;text-transform:uppercase;margin:0 0 6px;">Category for all items</p>
+<select id="bulk-cat-sel" onchange="bulkCatChange()" style="display:block;width:100%;background:#333;border:1px solid #555;border-radius:8px;padding:14px;color:#eee;font-size:16px;margin-bottom:8px;">
+<option value="">— No Category —</option>
+</select>
+
+<div id="bulk-new-area" style="display:none;margin-bottom:8px;">
+<p style="font-size:12px;color:#888;margin:0 0 4px;">New category name:</p>
+<input type="text" id="bulk-cat-new" placeholder="e.g. Produce" style="display:block;width:100%;background:#333;border:1px solid #555;border-radius:8px;padding:14px;color:#eee;font-size:16px;margin-bottom:6px;">
+<div onclick="cancelBulkCat()" style="display:inline-block;background:#444;color:#aaa;padding:10px 18px;border-radius:8px;font-size:14px;cursor:pointer;">✕ Cancel</div>
+</div>
+
+<p style="font-size:12px;font-weight:bold;color:#888;text-transform:uppercase;margin:0 0 6px;">Products (one per line)</p>
+<textarea id="bulk-txt" placeholder="Whole Milk&#10;Heavy Cream&#10;Butter" style="display:block;width:100%;background:#333;border:1px solid #555;border-radius:8px;padding:14px;color:#eee;font-size:16px;min-height:150px;line-height:1.6;margin-bottom:12px;"></textarea>
+
+<div onclick="bulkAdd()" style="display:block;background:#f0b429;color:#000;font-weight:bold;font-size:16px;text-align:center;padding:16px;border-radius:10px;cursor:pointer;">⚡ Add All Products</div>
+
+</div>
+</div>
+
+<!-- Category manager -->
+<div id="cat-manager" style="margin-bottom:10px;"></div>
+
+<!-- Product list -->
+<div id="product-list">
+<p style="text-align:center;color:#666;padding:30px 0;">No products yet.</p>
+</div>
+
+</div>
+<!-- END PRODUCTS PAGE -->
+
+
+<!-- ===================== BUILD PAGE ===================== -->
+<div id="page-build" style="display:none;padding:16px;">
+
+<p style="font-size:20px;font-weight:bold;margin:0 0 16px;">Build Price Sheet</p>
+
+<div style="background:#222;border:1px solid #444;border-radius:10px;padding:14px;margin-bottom:10px;">
+<p style="font-size:12px;font-weight:bold;color:#888;text-transform:uppercase;margin:0 0 6px;">Customer Name</p>
+<input type="text" id="cust-name" placeholder="e.g. Joe's Market" style="display:block;width:100%;background:#333;border:1px solid #555;border-radius:8px;padding:14px;color:#eee;font-size:16px;margin-bottom:12px;">
+<p style="font-size:12px;font-weight:bold;color:#888;text-transform:uppercase;margin:0 0 6px;">Note (optional)</p>
+<input type="text" id="sheet-note" placeholder="e.g. Valid through March 2026" style="display:block;width:100%;background:#333;border:1px solid #555;border-radius:8px;padding:14px;color:#eee;font-size:16px;">
+</div>
+
+<!-- Action buttons — top -->
+<table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:10px;">
+<tr>
+<td width="48%"><div onclick="confirmClear()" style="display:block;background:#333;color:#eee;font-weight:bold;font-size:15px;text-align:center;padding:16px;border-radius:10px;cursor:pointer;">Clear All</div></td>
+<td width="4%"></td>
+<td width="48%"><div onclick="saveSheet()" style="display:block;background:#f0b429;color:#000;font-weight:bold;font-size:15px;text-align:center;padding:16px;border-radius:10px;cursor:pointer;">💾 Save Sheet</div></td>
+</tr>
+</table>
+
+<!-- Selected tray -->
+<div id="selected-tray" style="display:none;background:#1a2a1a;border:1px solid #4caf7d;border-radius:10px;padding:14px;margin-bottom:10px;">
+<p style="font-size:12px;font-weight:bold;color:#4caf7d;text-transform:uppercase;margin:0 0 10px;">✅ Selected — Enter Prices</p>
+<div id="tray-list"></div>
+</div>
+
+<!-- Search -->
+<input type="text" id="build-search" placeholder="🔍 Search products..." autocomplete="off" oninput="onSearch()" style="display:block;width:100%;background:#333;border:1px solid #555;border-radius:8px;padding:14px;color:#eee;font-size:16px;margin-bottom:6px;">
+<div id="suggestions" style="display:none;background:#222;border:1px solid #444;border-radius:10px;margin-bottom:8px;overflow:hidden;max-width:100%;"></div>
+
+<!-- Category filter -->
+<div id="cat-tabs" style="overflow-x:auto;white-space:nowrap;margin-bottom:10px;padding-bottom:2px;max-width:100%;display:block;"></div>
+
+<!-- Master list -->
+<p style="font-size:12px;font-weight:bold;color:#888;text-transform:uppercase;margin:0 0 6px;">All Products</p>
+<div id="build-list" style="background:#222;border:1px solid #444;border-radius:10px;padding:14px;margin-bottom:10px;">
+<p style="text-align:center;color:#666;padding:20px 0;">Add products on the Products tab first.</p>
+</div>
+
+<!-- Export prompt overlay -->
+<div id="export-prompt" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.8);z-index:500;">
+<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#222;border:2px solid #f0b429;border-radius:14px;padding:24px 20px;width:82%;max-width:340px;text-align:center;">
+<p style="font-size:17px;font-weight:bold;color:#f0b429;margin:0 0 8px;">📤 Export Your Data</p>
+<p id="export-prompt-msg" style="font-size:14px;color:#aaa;margin:0 0 6px;"></p>
+<p style="font-size:13px;color:#666;margin:0 0 20px;">On iPhone, data is lost when the file closes. Export to save everything into the file.</p>
+<div onclick="exportData();hideExportPrompt();" style="display:block;background:#f0b429;color:#000;font-weight:bold;font-size:15px;text-align:center;padding:14px;border-radius:10px;cursor:pointer;margin-bottom:10px;">📤 Export &amp; Save Now</div>
+<div onclick="hideExportPrompt()" style="display:block;background:#333;color:#888;font-weight:bold;font-size:14px;text-align:center;padding:12px;border-radius:10px;cursor:pointer;">Not now</div>
+</div>
+</div>
+
+<!-- Confirm clear overlay -->
+<div id="confirm-overlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.75);z-index:500;">
+<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#222;border:1px solid #555;border-radius:14px;padding:24px 20px;width:80%;max-width:320px;text-align:center;">
+<p style="font-size:17px;font-weight:bold;margin:0 0 8px;">Clear Everything?</p>
+<p style="font-size:14px;color:#888;margin:0 0 20px;">This will remove all selected items and prices.</p>
+<table width="100%" cellspacing="0" cellpadding="0">
+<tr>
+<td width="48%"><div onclick="dismissClear()" style="display:block;background:#333;color:#eee;font-weight:bold;font-size:15px;text-align:center;padding:14px;border-radius:10px;cursor:pointer;">Cancel</div></td>
+<td width="4%"></td>
+<td width="48%"><div onclick="doClear()" style="display:block;background:#ff5c5c;color:#fff;font-weight:bold;font-size:15px;text-align:center;padding:14px;border-radius:10px;cursor:pointer;">Clear All</div></td>
+</tr>
+</table>
+</div>
+</div>
+
+</div>
+<!-- END BUILD PAGE -->
+
+
+<!-- ===================== SAVED PAGE ===================== -->
+<div id="page-saved" style="display:none;padding:16px;">
+<p style="font-size:20px;font-weight:bold;margin:0 0 16px;">Saved Sheets</p>
+<div onclick="exportData()" style="display:block;background:#333;color:#eee;border:1px solid #555;font-weight:bold;font-size:15px;text-align:center;padding:14px;border-radius:10px;cursor:pointer;margin-bottom:14px;">📤 Export &amp; Download All Data</div>
+<div id="saved-list">
+<p style="text-align:center;color:#666;padding:30px 0;">No saved sheets yet.</p>
+</div>
+</div>
+<!-- END SAVED PAGE -->
+
+
+<script>
+var products  = [];
+var sheets    = [];
+var activeCat = 'All';
+var BS        = {};
+var toastTimer, saveTimer;
+var SCRIPT_URL = localStorage.getItem('ps_script_url') || '';
+
+// ── GOOGLE SETUP ─────────────────────────────────────────
+function showCloudSetup() {
+  document.getElementById('script-url-input').value = SCRIPT_URL;
+  document.getElementById('cloud-setup').style.display = 'block';
+}
+function hideCloudSetup() {
+  document.getElementById('cloud-setup').style.display = 'none';
+}
+function saveScriptUrl() {
+  SCRIPT_URL = document.getElementById('script-url-input').value.trim();
+  localStorage.setItem('ps_script_url', SCRIPT_URL);
+  hideCloudSetup();
+  loadFromCloud();
+}
+
+function setBar(msg, color) {
+  var bar = document.getElementById('cloud-bar');
+  bar.textContent = msg;
+  bar.style.color = color || '#888';
+  bar.style.borderBottomColor = color || '#333';
+}
+
+// ── LOAD ─────────────────────────────────────────────────
+function loadFromCloud() {
+  if (!SCRIPT_URL) {
+    products = JSON.parse(localStorage.getItem('ps_products') || '[]');
+    sheets   = JSON.parse(localStorage.getItem('ps_sheets')   || '[]');
+    setBar('⚙️ Tap to connect Google Drive', '#f0b429');
+    initApp();
+    return;
+  }
+  setBar('☁️ Loading from Google...', '#888');
+  fetch(SCRIPT_URL + '?action=load', { redirect: 'follow' })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      products = d.products || [];
+      sheets   = d.sheets   || [];
+      localStorage.setItem('ps_products', JSON.stringify(products));
+      localStorage.setItem('ps_sheets',   JSON.stringify(sheets));
+      setBar('✅ Synced with Google Drive', '#4caf7d');
+      initApp();
+    })
+    .catch(function(err) {
+      products = JSON.parse(localStorage.getItem('ps_products') || '[]');
+      sheets   = JSON.parse(localStorage.getItem('ps_sheets')   || '[]');
+      setBar('⚠️ Could not reach Google — using local data', '#f0b429');
+      initApp();
+    });
+}
+
+// ── SAVE ─────────────────────────────────────────────────
+function save() {
+  localStorage.setItem('ps_products', JSON.stringify(products));
+  localStorage.setItem('ps_sheets',   JSON.stringify(sheets));
+  if (!SCRIPT_URL) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function() {
+    setBar('☁️ Saving to Google...', '#888');
+    var data = encodeURIComponent(JSON.stringify({ products: products, sheets: sheets }));
+    fetch(SCRIPT_URL + '?action=save&data=' + data, { redirect: 'follow' })
+      .then(function(r) { return r.json(); })
+      .then(function() { setBar('✅ Saved to Google Drive', '#4caf7d'); })
+      .catch(function() { setBar('⚠️ Save failed — kept locally', '#f0b429'); });
+  }, 800);
+}
+
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { t.style.display = 'none'; }, 2500);
+}
+
+function e(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── NAV ──────────────────────────────────────────────────
+function showPage(name) {
+  document.getElementById('page-products').style.display = name==='products' ? 'block' : 'none';
+  document.getElementById('page-build').style.display    = name==='build'    ? 'block' : 'none';
+  document.getElementById('page-saved').style.display    = name==='saved'    ? 'block' : 'none';
+  var pages = ['products','build','saved'];
+  for (var i=0; i<pages.length; i++) {
+    var el = document.getElementById('nav-'+pages[i]);
+    el.style.color = pages[i]===name ? '#f0b429' : '#888';
+  }
+  if (name==='build') renderBuild();
+  if (name==='saved') renderSaved();
+}
+
+// ── TABS ─────────────────────────────────────────────────
+function switchTab(tab) {
+  var single = tab==='single';
+  document.getElementById('panel-single').style.display = single ? 'block' : 'none';
+  document.getElementById('panel-bulk').style.display   = single ? 'none'  : 'block';
+  document.getElementById('btn-single').style.background = single ? '#f0b429' : '#333';
+  document.getElementById('btn-single').style.color      = single ? '#000'    : '#eee';
+  document.getElementById('btn-bulk').style.background   = single ? '#333'    : '#f0b429';
+  document.getElementById('btn-bulk').style.color        = single ? '#eee'    : '#000';
+}
+
+// ── CATEGORIES ───────────────────────────────────────────
+function getCatList() {
+  var seen={}, cats=[];
+  for (var i=0; i<products.length; i++) {
+    var c=products[i].cat;
+    if (c && !seen[c]) { seen[c]=1; cats.push(c); }
+  }
+  return cats.sort();
+}
+
+function rebuildDropdowns() {
+  var cats = getCatList();
+  var html = '<option value="">— No Category —</option>';
+  for (var i=0; i<cats.length; i++) html += '<option value="'+e(cats[i])+'">'+e(cats[i])+'</option>';
+  html += '<option value="__new__">+ Add new category...</option>';
+  document.getElementById('prod-cat-sel').innerHTML = html;
+  document.getElementById('bulk-cat-sel').innerHTML = html;
+}
+
+function prodCatChange() {
+  var v = document.getElementById('prod-cat-sel').value;
+  document.getElementById('prod-new-area').style.display = v==='__new__' ? 'block' : 'none';
+}
+function cancelProdCat() {
+  document.getElementById('prod-cat-sel').value = '';
+  document.getElementById('prod-new-area').style.display = 'none';
+  document.getElementById('prod-cat-new').value = '';
+}
+function bulkCatChange() {
+  var v = document.getElementById('bulk-cat-sel').value;
+  document.getElementById('bulk-new-area').style.display = v==='__new__' ? 'block' : 'none';
+}
+function cancelBulkCat() {
+  document.getElementById('bulk-cat-sel').value = '';
+  document.getElementById('bulk-new-area').style.display = 'none';
+  document.getElementById('bulk-cat-new').value = '';
+}
+function getSelCat(selId, inputId) {
+  var v = document.getElementById(selId).value;
+  if (v==='__new__') return document.getElementById(inputId).value.trim();
+  return v;
+}
+
+// ── ADD PRODUCT ──────────────────────────────────────────
+function addProduct() {
+  var name = document.getElementById('prod-name').value.trim();
+  if (!name) { showToast('Enter a product name!'); return; }
+  var cat = getSelCat('prod-cat-sel','prod-cat-new');
+  products.push({id:Date.now(), name:name, cat:cat});
+  save();
+  document.getElementById('prod-name').value = '';
+  document.getElementById('prod-cat-new').value = '';
+  document.getElementById('prod-new-area').style.display = 'none';
+  rebuildDropdowns();
+  if (cat) document.getElementById('prod-cat-sel').value = cat;
+  renderProducts();
+  renderCatManager();
+  showToast('Product added!');
+}
+
+function bulkAdd() {
+  var cat = getSelCat('bulk-cat-sel','bulk-cat-new');
+  var lines = document.getElementById('bulk-txt').value.split('\n');
+  var added = 0;
+  for (var i=0; i<lines.length; i++) {
+    var name = lines[i].trim();
+    if (!name) continue;
+    var dup=false;
+    for (var j=0; j<products.length; j++) {
+      if (products[j].name.toLowerCase()===name.toLowerCase()) { dup=true; break; }
+    }
+    if (!dup) { products.push({id:Date.now()+Math.random(), name:name, cat:cat}); added++; }
+  }
+  save();
+  document.getElementById('bulk-txt').value='';
+  document.getElementById('bulk-cat-new').value='';
+  document.getElementById('bulk-new-area').style.display='none';
+  rebuildDropdowns();
+  renderProducts();
+  renderCatManager();
+  showToast('Added '+added+' products!');
+}
+
+function delProduct(id) {
+  var next=[];
+  for (var i=0; i<products.length; i++) if (products[i].id!==id) next.push(products[i]);
+  products=next; save(); renderProducts(); renderCatManager(); rebuildDropdowns();
+}
+
+function renderCatManager() {
+  var el = document.getElementById('cat-manager');
+  var cats = getCatList();
+  if (!cats.length) { el.innerHTML = ''; return; }
+  var html = '<div style="background:#222;border:1px solid #444;border-radius:10px;padding:14px;margin-bottom:10px;">'
+    + '<p style="font-size:12px;font-weight:bold;color:#888;text-transform:uppercase;margin:0 0 10px;">Manage Categories</p>';
+  for (var i = 0; i < cats.length; i++) {
+    var c = cats[i];
+    var cnt = 0;
+    for (var j = 0; j < products.length; j++) if (products[j].cat === c) cnt++;
+    html += '<div style="display:table;width:100%;border-bottom:1px solid #333;padding:8px 0;">'
+      + '<div style="display:table-cell;vertical-align:middle;">'
+      + '<span style="font-size:15px;font-weight:500;">' + e(c) + '</span>'
+      + '<span style="font-size:12px;color:#888;margin-left:8px;">' + cnt + ' product' + (cnt !== 1 ? 's' : '') + '</span>'
+      + '</div>'
+      + '<div style="display:table-cell;vertical-align:middle;text-align:right;width:90px;">'
+      + '<div onclick="deleteCatByIndex(' + i + ')" style="display:inline-block;background:transparent;border:1px solid #ff5c5c;color:#ff5c5c;font-size:13px;font-weight:bold;padding:7px 12px;border-radius:8px;cursor:pointer;">Delete</div>'
+      + '</div>'
+      + '</div>';
+  }
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+function deleteCatByIndex(idx) {
+  var cats = getCatList();
+  var cat = cats[idx];
+  if (!cat) return;
+  for (var i = 0; i < products.length; i++) {
+    if (products[i].cat === cat) products[i].cat = '';
+  }
+  save();
+  rebuildDropdowns();
+  renderCatManager();
+  renderProducts();
+  showToast('Category deleted!');
+}
+
+function renderProducts() {
+  var el = document.getElementById('product-list');
+  if (!products.length) { el.innerHTML='<p style="text-align:center;color:#666;padding:30px 0;">No products yet.</p>'; return; }
+  var html='';
+  for (var i=0; i<products.length; i++) {
+    var p=products[i];
+    html += '<div style="background:#222;border:1px solid #444;border-radius:10px;padding:12px 14px;margin-bottom:8px;">'
+      +'<table width="100%"><tr>'
+      +'<td><div style="font-size:15px;font-weight:500;">'+e(p.name)+'</div>'
+      +(p.cat?'<div style="font-size:12px;color:#888;margin-top:2px;">'+e(p.cat)+'</div>':'')
+      +'</td>'
+      +'<td width="44" align="right"><div onclick="delProduct('+p.id+')" style="font-size:26px;color:#ff5c5c;cursor:pointer;padding:4px 8px;">×</div></td>'
+      +'</tr></table></div>';
+  }
+  el.innerHTML=html;
+}
+
+// ── BUILD ────────────────────────────────────────────────
+function getBuildCats() {
+  var seen={}, cats=[];
+  for (var i=0; i<products.length; i++) {
+    var c=products[i].cat||'General';
+    if (!seen[c]) { seen[c]=1; cats.push(c); }
+  }
+  return cats;
+}
+
+function renderBuild() {
+  if (!products.length) {
+    document.getElementById('cat-tabs').innerHTML='';
+    document.getElementById('build-list').innerHTML='<p style="text-align:center;color:#666;padding:20px 0;">Add products first.</p>';
+    document.getElementById('selected-tray').style.display='none';
+    return;
+  }
+  renderTray();
+  renderCatTabs();
+  renderBuildList(null);
+}
+
+function renderCatTabs() {
+  var cats = getBuildCats();
+  var all = ['All'].concat(cats);
+  var html = '';
+  for (var i=0; i<all.length; i++) {
+    var c=all[i];
+    var cnt = c==='All' ? products.length : 0;
+    if (c!=='All') for (var j=0; j<products.length; j++) if ((products[j].cat||'General')===c) cnt++;
+    var active = activeCat===c;
+    var safe = c.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    html += '<span onclick="setCat(\''+safe+'\')" style="display:inline-block;margin-right:6px;margin-bottom:4px;padding:10px 14px;border-radius:20px;cursor:pointer;font-size:13px;font-weight:bold;white-space:nowrap;'
+      +(active?'background:#f0b429;color:#000;':'background:#222;color:#888;border:1px solid #444;')
+      +'">'+e(c)+' <span style="font-size:10px;opacity:.6;">'+cnt+'</span></span>';
+  }
+  document.getElementById('cat-tabs').innerHTML=html;
+}
+
+function setCat(cat) {
+  activeCat=cat;
+  document.getElementById('build-search').value='';
+  document.getElementById('suggestions').style.display='none';
+  renderCatTabs();
+  renderBuildList(null);
+}
+
+function onSearch() {
+  var q = document.getElementById('build-search').value.trim().toLowerCase();
+  var sugg = document.getElementById('suggestions');
+  if (!q) { sugg.style.display='none'; renderBuildList(null); return; }
+  var hits=[];
+  for (var i=0; i<products.length; i++) if (products[i].name.toLowerCase().indexOf(q)>=0) hits.push(products[i]);
+  if (hits.length>8) hits=hits.slice(0,8);
+  if (!hits.length) { sugg.innerHTML='<p style="padding:12px 14px;color:#888;">No results</p>'; sugg.style.display='block'; renderBuildList([]); return; }
+  var html='';
+  for (var i=0; i<hits.length; i++) {
+    var p=hits[i];
+    var n=p.name, idx=n.toLowerCase().indexOf(q);
+    var hl=e(n.slice(0,idx))+'<b style="color:#f0b429;">'+e(n.slice(idx,idx+q.length))+'</b>'+e(n.slice(idx+q.length));
+    var chk=BS[p.id]&&BS[p.id].checked;
+    html+='<div onclick="pickSugg('+p.id+')" style="padding:13px 14px;border-bottom:1px solid #333;cursor:pointer;font-size:14px;">'
+      +(chk?'<span style="color:#4caf7d;">✓ </span>':'')
+      +hl
+      +(p.cat?' <span style="font-size:11px;color:#888;">('+e(p.cat)+')</span>':'')
+      +'</div>';
+  }
+  sugg.innerHTML=html; sugg.style.display='block';
+  renderBuildList(hits);
+}
+
+function pickSugg(id) {
+  var prod=null; for (var i=0;i<products.length;i++) if (products[i].id===id) {prod=products[i];break;}
+  if (!prod) return;
+  // toggle check
+  if (!BS[id]) BS[id]={checked:false,price:''};
+  BS[id].checked=!BS[id].checked;
+  if (!BS[id].checked) BS[id].price='';
+  document.getElementById('build-search').value='';
+  document.getElementById('suggestions').style.display='none';
+  renderTray();
+  renderBuildList(null);
+}
+
+function clearSearch() {
+  document.getElementById('build-search').value='';
+  document.getElementById('suggestions').style.display='none';
+  renderBuildList(null);
+}
+
+function renderBuildList(filtered) {
+  var el=document.getElementById('build-list');
+  var show=filtered;
+  if (show===null) {
+    if (activeCat==='All') { show=products; }
+    else { show=[]; for (var i=0;i<products.length;i++) if ((products[i].cat||'General')===activeCat) show.push(products[i]); }
+  }
+  if (!show.length) { el.innerHTML='<p style="text-align:center;color:#666;padding:20px 0;">No products found.</p>'; return; }
+  var grpOrder=[], grps={};
+  for (var i=0;i<show.length;i++) {
+    var g=show[i].cat||'General';
+    if (!grps[g]) { grps[g]=[]; grpOrder.push(g); }
+    grps[g].push(show[i]);
+  }
+  var multi=grpOrder.length>1;
+  var html='';
+  for (var gi=0;gi<grpOrder.length;gi++) {
+    var cat=grpOrder[gi], prods=grps[cat];
+    if (multi) html+='<p style="font-size:11px;font-weight:bold;text-transform:uppercase;color:#f0b429;margin:10px 0 4px;">'+e(cat)+'</p>';
+    for (var i=0;i<prods.length;i++) {
+      var p=prods[i], st=BS[p.id]||{};
+      var chked=st.checked?true:false;
+      html+='<table width="100%" style="border-bottom:1px solid #2a2a2a;" cellpadding="6"><tr>'
+        +'<td width="32"><input type="checkbox" id="chk-'+p.id+'" onchange="cbChange('+p.id+')"'+(chked?' checked':'')+' style="width:22px;height:22px;"></td>'
+        +'<td><label for="chk-'+p.id+'" style="font-size:15px;font-weight:500;cursor:pointer;">'+e(p.name)+'</label>'
+        +(p.cat?'<div style="font-size:11px;color:#666;">'+e(p.cat)+'</div>':'')
+        +'</td>'
+        +'<td width="24" align="right"><span id="chk-ind-'+p.id+'" style="color:#4caf7d;font-size:16px;">'+(chked?'✓':'')+'</span></td>'
+        +'</tr></table>';
+    }
+  }
+  el.innerHTML=html;
+}
+
+function cbChange(id) {
+  var chk=document.getElementById('chk-'+id);
+  if (!BS[id]) BS[id]={checked:false,price:''};
+  BS[id].checked=chk?chk.checked:false;
+  if (!BS[id].checked) BS[id].price='';
+  var ind=document.getElementById('chk-ind-'+id);
+  if (ind) ind.textContent=BS[id].checked?'✓':'';
+  renderTray();
+}
+
+function renderTray() {
+  var tray=document.getElementById('selected-tray');
+  var trayList=document.getElementById('tray-list');
+  var selected=[];
+  for (var i=0;i<products.length;i++) {
+    if (BS[products[i].id]&&BS[products[i].id].checked) selected.push(products[i]);
+  }
+  if (!selected.length) { tray.style.display='none'; return; }
+  tray.style.display='block';
+  var html='';
+  for (var i=0;i<selected.length;i++) {
+    var p=selected[i], st=BS[p.id]||{};
+    html+='<table width="100%" style="border-bottom:1px solid #2a3a2a;" cellpadding="6"><tr>'
+      +'<td><div style="font-size:15px;font-weight:500;">'+e(p.name)+'</div>'
+      +(p.cat?'<div style="font-size:11px;color:#4caf7d;opacity:.8;">'+e(p.cat)+'</div>':'')
+      +'</td>'
+      +'<td width="108" align="right">'
+      +'<input type="text" inputmode="decimal" id="tprice-'+p.id+'" oninput="trayPrice('+p.id+')" placeholder="$0.00" value="'+e(st.price||'')+'" style="width:100px;background:#223322;border:1px solid #4caf7d;border-radius:8px;padding:10px 8px;color:#eee;font-size:15px;text-align:right;font-family:monospace;">'
+      +'</td>'
+      +'<td width="32" align="right">'
+      +'<div onclick="removeFromTray('+p.id+')" style="color:#ff5c5c;font-size:22px;cursor:pointer;padding:0 4px;line-height:1;">×</div>'
+      +'</td>'
+      +'</tr></table>';
+  }
+  html+='<div style="font-size:12px;color:#4caf7d;padding-top:8px;">'+selected.length+' item'+(selected.length!==1?'s':'')+' selected</div>';
+  trayList.innerHTML=html;
+}
+
+function trayPrice(id) {
+  var inp=document.getElementById('tprice-'+id);
+  if (!BS[id]) BS[id]={checked:true,price:''};
+  BS[id].price=inp?inp.value.trim():'';
+}
+
+function removeFromTray(id) {
+  if (BS[id]) { BS[id].checked=false; BS[id].price=''; }
+  var chk=document.getElementById('chk-'+id);
+  if (chk) chk.checked=false;
+  var ind=document.getElementById('chk-ind-'+id);
+  if (ind) ind.textContent='';
+  renderTray();
+}
+
+function priceInput(id) {}
+function confirmClear() {
+  document.getElementById('confirm-overlay').style.display='block';
+}
+function dismissClear() {
+  document.getElementById('confirm-overlay').style.display='none';
+}
+function doClear() {
+  document.getElementById('confirm-overlay').style.display='none';
+  for (var k in BS) delete BS[k];
+  renderTray();
+  renderBuildList(null);
+  showToast('Cleared!');
+}
+function clearAll() { doClear(); }
+function saveSheet() {
+  var customer=document.getElementById('cust-name').value.trim();
+  if (!customer) { showToast('Enter a customer name!'); return; }
+  // flush tray price inputs into BS
+  for (var i=0;i<products.length;i++) {
+    var pid=products[i].id;
+    var tp=document.getElementById('tprice-'+pid);
+    if (tp && BS[pid] && BS[pid].checked) BS[pid].price=tp.value.trim();
+  }
+  var items=[];
+  for (var i=0;i<products.length;i++) {
+    var p=products[i], st=BS[p.id];
+    if (st&&st.checked) items.push({name:p.name,cat:p.cat,price:st.price||''});
+  }
+  if (!items.length) { showToast('Check at least one product!'); return; }
+  var note=document.getElementById('sheet-note').value.trim();
+  sheets.unshift({id:Date.now(),customer:customer,note:note,items:items,
+    date:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})});
+  save();
+  updateBadge();
+  document.getElementById('cust-name').value='';
+  document.getElementById('sheet-note').value='';
+  for (var k in BS) delete BS[k];
+  activeCat='All';
+  renderBuild();
+  showExportPrompt(customer);
+}
+
+function showExportPrompt(customer) {
+  var el = document.getElementById('export-prompt');
+  var msg = document.getElementById('export-prompt-msg');
+  if (msg) msg.textContent = 'Sheet saved for ' + customer + '! Export now to keep it permanently.';
+  if (el) el.style.display = 'block';
+}
+function hideExportPrompt() {
+  var el = document.getElementById('export-prompt');
+  if (el) el.style.display = 'none';
+}
+
+// ── SAVED ────────────────────────────────────────────────
+function renderSaved() {
+  var el=document.getElementById('saved-list');
+  if (!sheets.length) { el.innerHTML='<p style="text-align:center;color:#666;padding:30px 0;">No saved sheets yet.</p>'; return; }
+  var html='';
+  for (var i=0;i<sheets.length;i++) {
+    var s=sheets[i];
+    html+='<div style="background:#222;border:1px solid #444;border-radius:10px;padding:14px;margin-bottom:10px;">'
+      +'<div style="font-size:17px;font-weight:bold;margin-bottom:4px;">'+e(s.customer)+'</div>'
+      +'<div style="font-size:12px;color:#888;margin-bottom:10px;">'+s.items.length+' items · '+s.date+(s.note?' · '+e(s.note):'')+'</div>'
+      +'<div id="copy-'+s.id+'" style="background:#333;border:1px solid #444;border-radius:8px;padding:12px;font-family:monospace;font-size:12px;line-height:1.8;white-space:pre-wrap;word-break:break-word;margin-bottom:10px;">'+e(buildText(s))+'</div>'
+      +'<table width="100%" cellspacing="0" cellpadding="0"><tr>'
+      +'<td width="31%"><div onclick="copySheet('+s.id+')" style="background:#4caf7d;color:#fff;font-weight:bold;font-size:13px;text-align:center;padding:13px 6px;border-radius:8px;cursor:pointer;">📋 Copy</div></td>'
+      +'<td width="3%"></td>'
+      +'<td width="31%"><div onclick="editSheet('+s.id+')" style="background:#333;color:#eee;border:1px solid #555;font-weight:bold;font-size:13px;text-align:center;padding:13px 6px;border-radius:8px;cursor:pointer;">✏️ Edit</div></td>'
+      +'<td width="3%"></td>'
+      +'<td width="31%"><div onclick="delSheet('+s.id+')" style="border:1px solid #ff5c5c;color:#ff5c5c;font-weight:bold;font-size:13px;text-align:center;padding:13px 6px;border-radius:8px;cursor:pointer;">🗑 Delete</div></td>'
+      +'</tr></table></div>';
+  }
+  el.innerHTML=html;
+}
+
+function buildText(s) {
+  var lines=['PRICE SHEET — '+s.customer.toUpperCase()];
+  if (s.note) lines.push(s.note);
+  lines.push('--------------------------------');
+  var grpOrder=[],grps={};
+  for (var i=0;i<s.items.length;i++) {
+    var g=s.items[i].cat||'General';
+    if (!grps[g]) {grps[g]=[];grpOrder.push(g);}
+    grps[g].push(s.items[i]);
+  }
+  var multi=grpOrder.length>1;
+  for (var gi=0;gi<grpOrder.length;gi++) {
+    if (multi) lines.push('\n'+grpOrder[gi].toUpperCase());
+    var items=grps[grpOrder[gi]];
+    for (var i=0;i<items.length;i++) lines.push(items[i].name+'  '+(items[i].price?fmtP(items[i].price):'TBD'));
+  }
+  lines.push('--------------------------------');
+  return lines.join('\n');
+}
+function fmtP(p) {
+  if (!p) return '';
+  if (String(p).charAt(0)==='$') return p;
+  var n=parseFloat(p); return isNaN(n)?p:'$'+n.toFixed(2);
+}
+function copySheet(id) {
+  var el=document.getElementById('copy-'+id);
+  var text=el?el.textContent:'';
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(function(){showToast('Copied!');}).catch(function(){fbCopy(text);});
+  } else fbCopy(text);
+}
+function fbCopy(t) {
+  var ta=document.createElement('textarea');
+  ta.value=t; ta.style.cssText='position:fixed;opacity:0;top:0;left:0;';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try{document.execCommand('copy');showToast('Copied!');}catch(err){showToast('Long-press to copy');}
+  document.body.removeChild(ta);
+}
+function delSheet(id) {
+  var next=[]; for (var i=0;i<sheets.length;i++) if(sheets[i].id!==id) next.push(sheets[i]);
+  sheets=next; save(); updateBadge(); renderSaved();
+  showToast('Sheet deleted!');
+}
+function editSheet(id) {
+  var s=null; for (var i=0;i<sheets.length;i++) if(sheets[i].id===id){s=sheets[i];break;}
+  if (!s) return;
+  for (var k in BS) delete BS[k];
+  activeCat='All';
+  document.getElementById('cust-name').value=s.customer;
+  document.getElementById('sheet-note').value=s.note||'';
+  for (var i=0;i<s.items.length;i++) {
+    var item=s.items[i];
+    for (var j=0;j<products.length;j++) {
+      if (products[j].name===item.name) {BS[products[j].id]={checked:true,price:item.price||''};break;}
+    }
+  }
+  var next=[]; for (var i=0;i<sheets.length;i++) if(sheets[i].id!==id) next.push(sheets[i]);
+  sheets=next; save(); updateBadge();
+  showPage('build');
+  showToast('Edit and save!');
+}
+function updateBadge() {
+  var b=document.getElementById('nav-saved');
+  b.textContent = sheets.length ? '📋 Saved ('+sheets.length+')' : '📋 Saved';
+}
+
+// ── EXPORT ───────────────────────────────────────────────
+function exportData() {
+  var ps = JSON.stringify(products);
+  var ss = JSON.stringify(sheets);
+  var html = document.documentElement.outerHTML;
+  // Replace the data init lines with baked-in live data
+  var prodLine = "var products = JSON.parse(localStorage.getItem('ps_products') || '[]');";
+  var sheetsLine = "var sheets   = JSON.parse(localStorage.getItem('ps_sheets')   || '[]');";
+  if (html.indexOf(prodLine) !== -1) {
+    html = html.replace(prodLine, 'var products = ' + ps + ';');
+  } else {
+    // already baked from a previous export — find and replace the baked line
+    var pi = html.indexOf('var products = ');
+    var pe = html.indexOf(';', pi);
+    if (pi !== -1) html = html.slice(0, pi) + 'var products = ' + ps + html.slice(pe);
+  }
+  if (html.indexOf(sheetsLine) !== -1) {
+    html = html.replace(sheetsLine, 'var sheets   = ' + ss + ';');
+  } else {
+    var si = html.indexOf('var sheets   = ');
+    var se = html.indexOf(';', si);
+    if (si !== -1) html = html.slice(0, si) + 'var sheets   = ' + ss + html.slice(se);
+  }
+  var blob = new Blob([html], {type: 'text/html'});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'price-sheet-app.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('Exported!');
+}
+
+// ── INIT ─────────────────────────────────────────────────
+function initApp() {
+  renderProducts();
+  renderCatManager();
+  rebuildDropdowns();
+  updateBadge();
+}
+loadFromCloud();
+</script>
+</body>
+</html>
